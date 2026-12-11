@@ -87,7 +87,17 @@
     if (!trusted) return;
     var d = ev.data;
     if (!d || typeof d !== "object" || d.source !== "libot") return;
-    if (d.action === "close") closeApp();
+    if (d.action === "close") {
+      if (d.url) {
+        try {
+          if (tg && typeof tg.openTelegramLink === "function") {
+            tg.openTelegramLink(String(d.url));
+          }
+        } catch (e) {}
+      }
+      setTimeout(closeApp, d.url ? 120 : 0);
+      return;
+    }
     if (d.action === "open" && d.url) {
       try {
         if (tg && typeof tg.openTelegramLink === "function") {
