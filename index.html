@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>LiBot</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #f4f5fb; }
+  html[data-theme="dark"], html[data-theme="dark"] body { background: #15161d; }
+  #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: transparent; }
+  #boot {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    font: 15px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #6b7280;
+  }
+  #boot.hide { display: none; }
+</style>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+<div id="boot">Завантаження…</div>
+<iframe id="app" src="about:blank" allow="clipboard-write; autoplay" referrerpolicy="no-referrer-when-downgrade"></iframe>
+<script>
+(function () {
+  "use strict";
+
+  // Тонка обгортка: вбудовує Apps Script /exec у iframe.
+  // Це ховає Google-банер і робить сторінку top-level для Telegram (працює tg.close()).
+  var EXEC = "https://script.google.com/macros/s/AKfycbzF6vcz-yoFlHpweQgoXGbrhL51nsiZ8lUT24_IYCJXK3tXF5d9nVpvuRlti12e_tSC/exec";
+  var DEFAULT_KEY = "libot-7f3c9a2e6b1d4c58";
+  var BOT_USERNAME = "ztu_liceum_bot";
+
+  var tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+
+  function applyTheme() {
+    var theme = (tg && tg.colorScheme) ? tg.colorScheme : "light";
+    document.documentElement.setAttribute("data-theme", theme === "dark" ? "dark" : "light");
+  }
+  applyTheme();
+  if (tg) {
+    try { tg.onEvent("themeChanged", applyTheme); } catch (e) {}
+    try { tg.ready(); tg.expand(); } catch (e) {}
+    try { if (tg.enableClosing) tg.enableClosing(); } catch (e) {}
+  }
+
+  function q(name) {
+    try {
+      var v = new URLSearchParams(location.search).get(name);
+      if (v !== null && v !== "") return v;
+    } catch (e) {}
+    return "";
+  }
+
+  var page = q("page") || "login";
+  var key = q("key") || DEFAULT_KEY;
+  var uid = q("uid");
+  var un = q("un");
+  var sig = q("sig");
+
+  var params = "page=" + encodeURIComponent(page) + "&key=" + encodeURIComponent(key);
+  if (uid) params += "&uid=" + encodeURIComponent(uid);
+  if (un) params += "&un=" + encodeURIComponent(un);
+  if (sig) params += "&sig=" + encodeURIComponent(sig);
+
+  var frame = document.getElementById("app");
+  frame.addEventListener("load", function () {
+    var boot = document.getElementById("boot");
+    if (boot) boot.className = "hide";
+  });
+  frame.src = EXEC + (EXEC.indexOf("?") === -1 ? "?" : "&") + params;
+
+  function closeApp() {
+    try {
+      if (window.TelegramWebviewProxy && typeof window.TelegramWebviewProxy.postEvent === "function") {
+        window.TelegramWebviewProxy.postEvent("web_app_close", "{}");
+      }
+    } catch (e) {}
+    try { if (tg && tg.close) tg.close(); } catch (e) {}
+    try { window.close(); } catch (e) {}
+    setTimeout(function () {
+      try { location.href = "https://t.me/" + BOT_USERNAME; } catch (e) {}
+    }, 150);
+  }
+
+  window.addEventListener("message", function (ev) {
+    var o = ev && ev.origin ? String(ev.origin) : "";
+    var trusted = o === "https://script.google.com" || /\.googleusercontent\.com$/i.test(o);
+    if (!trusted) return;
+    var d = ev.data;
+    if (d && typeof d === "object" && d.source === "libot" && d.action === "close") {
+      closeApp();
+    }
+  }, false);
+})();
+</script>
+</body>
+</html>
